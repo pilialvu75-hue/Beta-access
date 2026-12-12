@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
-import { receiveSentinelDiagnostic } from "../src/sentinel_diagnostic_intake.mjs";
+import { handleSentinelDiagnosticsRoute } from "../src/sentinel_diagnostics_route.mjs";
 
 const store = new DatabaseSync(":memory:");
 store.exec(readFileSync(new URL("../docs/sentinel_private_intake.sql", import.meta.url), "utf8"));
@@ -20,10 +20,20 @@ const token = "A".repeat(43); // synthetic only
 const digest = createHash("sha256").update(token).digest("hex");
 const grant = store.prepare("INSERT INTO sentinel_diagnostic_grants VALUES(?,?,?,?,?)");
 grant.run(digest, first.instance, null, time + 86400, null);
-const call = (event, credential = token, now = time) => receiveSentinelDiagnostic(
-  new Request("https://fixture.invalid/ram-sentinel/v1/diagnostics", {method:"POST",
-    headers:{"Authorization": "Bearer " + credential, "Content-Type":"application/json"},
-    body: typeof event === "string" ? event : JSON.stringify(event)}),db,now);
+const request = (event, credential) => new Request("https://fixture.invalid/api/ram-sentinel/v1/diagnostics", {
+  method: "POST",
+  headers: {"Authorization": "Bearer " + credential, "Content-Type": "application/json"},
+  body: typeof event === "string" ? event : JSON.stringify(event)
+});
+const enabled = { SENTINEL_DIAGNOSTICS_ENABLED: "true", SENTINEL_DB: db };
+const wallClock = Date.now;
+const call = async (event, credential = token, now = time) => {
+  Date.now = () => now * 1000;
+  try { return await handleSentinelDiagnosticsRoute(request(event, credential), enabled); }
+  finally { Date.now = wallClock; }
+};
+assert.equal((await handleSentinelDiagnosticsRoute(request(first, token), {})).status,404);
+assert.equal((await handleSentinelDiagnosticsRoute(request(first, token), {...enabled, DB:db})).status,503);
 const count = ()=>store.prepare("SELECT COUNT(*) AS n FROM sentinel_diagnostic_inbox").get().n;
 assert.equal((await call(first,"X".repeat(43))).status,403);
 assert.equal((await call(first)).status,403);
