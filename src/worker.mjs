@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { handleSentinelDiagnosticsRoute } from "./sentinel_diagnostics_route.mjs";
 import {handleVoiceBridgeOta} from "./voicebridge_ota.mjs";
 import {createInvite,listInvites,revokeInvite,getInviteLanding,verifyEnrollmentInvite,claimEnrollmentInvite} from "./invites.mjs";
 import {handleAdminPush,enqueuePushRequest,deliverPendingPush} from "./push.mjs";
@@ -327,6 +328,8 @@ export default {
  async fetch(req,env,ctx) {
    try {
     const url = new URL(req.url), path = url.pathname.replace(/\/+$/,"") || "/";
+    if (path==="/api/ram-sentinel/v1/diagnostics")
+      return handleSentinelDiagnosticsRoute(req,env);
     if (path==="/") return Response.redirect(publicOrigin(req,env)+"/admin/",302);
     // Disabled by default: separate, app-scoped VoiceBridge private OTA.
     // Never affects WEmulDroid or public tester sharing routes.
