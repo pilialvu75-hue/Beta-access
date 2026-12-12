@@ -14,6 +14,8 @@ PRIVATE_PILOT_ENROLLMENT_ENABLED = "false"
 APPROVED_BETA_TAG = ""
 # VoiceBridge private OTA is independent and OFF until owner-only readiness proof.
 VOICEBRIDGE_OTA_ENABLED = "false"
+# Sentinel requires a separate private binding and explicit protected activation.
+SENTINEL_DIAGNOSTICS_ENABLED = "false"
 
 [assets]
 directory = "./public"
